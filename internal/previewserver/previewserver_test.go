@@ -1,9 +1,11 @@
 package previewserver
 
 import (
+	"encoding/base64"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -300,6 +302,42 @@ func TestIsStaticAsset(t *testing.T) {
 
 			result := isStaticAsset(tt.path)
 			assert.Equal(t, tt.expected, result)
+		})
+	}
+}
+
+func TestFileURIFromWindowsDrivePath(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.FromSlash("C:/my notes/readme.md")
+	assert.Equal(t, "file:///C:/my%20notes/readme.md", fileURIFromPath(path))
+}
+
+func TestServeMarkdownFileEmbedsRelativeSVG(t *testing.T) {
+	t.Parallel()
+
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg"><circle r="3"/></svg>`
+
+	wantSrc := `src="data:image/svg+xml;base64,` + base64.StdEncoding.EncodeToString([]byte(svg)) + `"`
+
+	for _, folder := range []string{"docs", "docs%20v1"} {
+		t.Run(folder, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			docDir := filepath.Join(root, folder)
+			imgDir := filepath.Join(docDir, "img")
+			require.NoError(t, os.MkdirAll(imgDir, 0o700))
+			require.NoError(t, os.WriteFile(filepath.Join(imgDir, "mysvg.svg"), []byte(svg), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(docDir, "readme.md"), []byte("![](./img/mysvg.svg)"), 0o600))
+
+			preview := &Server{WorkspaceRoot: root, InitialContent: indexHTML}
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/"+url.PathEscape(folder)+"/readme.md", nil)
+			rec := httptest.NewRecorder()
+			preview.serveMarkdownFile(rec, req)
+
+			require.Equal(t, http.StatusOK, rec.Code)
+			assert.Contains(t, rec.Body.String(), wantSrc)
 		})
 	}
 }

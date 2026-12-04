@@ -307,6 +307,16 @@ func isValidMarkdownExt(ext string) bool {
 	return slices.Contains(validExts, ext)
 }
 
+func fileURIFromPath(absolutePath string) string {
+	uri := url.URL{Scheme: "file", Path: filepath.ToSlash(absolutePath)}
+	if !strings.HasPrefix(absolutePath, "/") {
+		// A Windows volume needs the leading slash that Unix paths already have.
+		uri.Path = "/" + uri.Path
+	}
+
+	return uri.String()
+}
+
 func (s *Server) serveMarkdownFile(w http.ResponseWriter, r *http.Request) {
 	workspaceRoot := s.GetWorkspaceRoot()
 
@@ -361,9 +371,7 @@ func (s *Server) serveMarkdownFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Render HTML
-	fileURI := "file://" + absolutePath
-	renderedHTML, meta := parser.HTML(string(content), fileURI, 0)
+	renderedHTML, meta := parser.HTML(string(content), fileURIFromPath(absolutePath), 0)
 
 	// Process PlantUML diagrams
 	renderedHTML, _, err = plantuml.InsertPlantumlDiagram(renderedHTML, true, []plantuml.Plantuml{})
