@@ -61,17 +61,24 @@ func encode(text string) string {
 	return enc.EncodeToString(b.Bytes())
 }
 
-func call(payload string) ([]byte, error) {
+func diagramURL(server, basePath string, disableTLS bool, payload string) (*url.URL, error) {
 	if !plantumlPayloadRegex.MatchString(payload) {
 		return nil, fmt.Errorf("invalid encoded PlantUML payload")
 	}
 
 	scheme := "https"
-	if DisableTLS {
+	if disableTLS {
 		scheme = "http"
 	}
 
-	u := url.URL{Host: Server, Scheme: scheme, Path: path.Join(BasePath, "png", payload)}
+	return &url.URL{Host: server, Scheme: scheme, Path: path.Join(basePath, "png", payload)}, nil
+}
+
+func call(payload string) ([]byte, error) {
+	u, err := diagramURL(Server, BasePath, DisableTLS, payload)
+	if err != nil {
+		return nil, err
+	}
 
 	timeout := 10 * time.Second
 
