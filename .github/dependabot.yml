@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: "saturday"
+      time: "02:00"
+      timezone: "Europe/Oslo"
     open-pull-requests-limit: 5
     labels:
       - dependencies
@@ -19,6 +22,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: "saturday"
+      time: "02:00"
+      timezone: "Europe/Oslo"
     open-pull-requests-limit: 5
     labels:
       - ci

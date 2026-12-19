@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -27,7 +28,10 @@ var (
 	DisableTLS bool
 )
 
-var plantumlMarkerRegex = regexp.MustCompile(`@start\w+`)
+var (
+	plantumlMarkerRegex  = regexp.MustCompile(`@start\w+`)
+	plantumlPayloadRegex = regexp.MustCompile(`^[0-9A-Za-z_-]+={0,2}$`)
+)
 
 var enc *base64.Encoding
 
@@ -58,9 +62,8 @@ func encode(text string) string {
 }
 
 func call(payload string) ([]byte, error) {
-	path, err := url.JoinPath(BasePath, "png", payload)
-	if err != nil {
-		return nil, err
+	if !plantumlPayloadRegex.MatchString(payload) {
+		return nil, fmt.Errorf("invalid encoded PlantUML payload")
 	}
 
 	scheme := "https"
@@ -68,7 +71,7 @@ func call(payload string) ([]byte, error) {
 		scheme = "http"
 	}
 
-	u := url.URL{Host: Server, Scheme: scheme, Path: path}
+	u := url.URL{Host: Server, Scheme: scheme, Path: path.Join(BasePath, "png", payload)}
 
 	timeout := 10 * time.Second
 

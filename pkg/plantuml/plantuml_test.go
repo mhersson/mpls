@@ -1,6 +1,8 @@
 package plantuml
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +11,37 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/net/html"
 )
+
+func TestGetDiagram_UsesEncodedPathSegment(t *testing.T) {
+	ClearDiagramCache()
+	t.Cleanup(ClearDiagramCache)
+
+	payload := Encode("@startuml\nA -> B\n@enduml")
+	requests := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests <- r.URL.Path
+		_, _ = w.Write([]byte("test image"))
+	}))
+	defer server.Close()
+
+	oldServer, oldBasePath, oldDisableTLS := Server, BasePath, DisableTLS
+	t.Cleanup(func() {
+		Server, BasePath, DisableTLS = oldServer, oldBasePath, oldDisableTLS
+	})
+	Server, BasePath, DisableTLS = strings.TrimPrefix(server.URL, "http://"), "/plantuml/", true
+
+	result, err := GetDiagram(payload)
+	require.NoError(t, err)
+	assert.Contains(t, result, "data:image/png;base64,")
+	assert.Equal(t, "/plantuml/png/"+payload, <-requests)
+}
+
+func TestGetDiagram_RejectsInvalidEncoding(t *testing.T) {
+	t.Parallel()
+
+	_, err := GetDiagram("not encoded")
+	require.ErrorContains(t, err, "invalid encoded PlantUML payload")
+}
 
 func TestInsertPlantumlDiagram_NoPlantUML(t *testing.T) {
 	t.Parallel()
