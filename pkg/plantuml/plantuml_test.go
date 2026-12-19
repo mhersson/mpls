@@ -10,6 +10,22 @@ import (
 	"golang.org/x/net/html"
 )
 
+func TestDiagramURL_UsesEncodedPathSegment(t *testing.T) {
+	t.Parallel()
+
+	payload := Encode("@startuml\nA -> B\n@enduml")
+	u, err := diagramURL("example.com", "/plantuml/", false, payload)
+	require.NoError(t, err)
+	assert.Equal(t, "https://example.com/plantuml/png/"+payload, u.String())
+}
+
+func TestDiagramURL_RejectsInvalidEncoding(t *testing.T) {
+	t.Parallel()
+
+	_, err := diagramURL("example.com", "/plantuml/", false, "not encoded")
+	require.ErrorContains(t, err, "invalid encoded PlantUML payload")
+}
+
 func TestInsertPlantumlDiagram_NoPlantUML(t *testing.T) {
 	t.Parallel()
 
